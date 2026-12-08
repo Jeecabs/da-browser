@@ -13,8 +13,12 @@ is retained as an unused historical asset.
 
 pi uses a matching blue edge glow; Claude Code keeps its coral edge glow.
 
+Antigravity uses `antigravity-favicon-source.png`: the pi tile with its blue hue-shifted
+to green (the ivory pointer untouched), with 16, 32 and 64 px exports and a matching
+green edge glow. `antigravity/favicon.ts` embeds the 32 px PNG.
+
 Run `node scripts/build-favicon.mjs` after changing either packaged favicon to
-regenerate both embedded constants. Run `pnpm preview:control` to compare pi and
+regenerate the embedded constants. Run `pnpm preview:control` to compare pi and
 Claude on light and dark backgrounds and exercise control/release.
 
 ## Claude generation prompt

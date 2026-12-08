@@ -5,7 +5,7 @@ Lachlan's browser-control package for pi and Claude Code. It wraps `agent-browse
 ## Language
 
 **Host**:
-The agent that runs da browser: pi (extension, `src/index.ts`) or Claude Code (mod, `hooks/register.tsx`). The browser core reaches a host only through `BrowserHost`.
+The agent that runs da browser: pi (extension, `src/index.ts`), Claude Code (mod, `hooks/register.tsx`) or Google Antigravity (plugin with a stdio MCP server, `antigravity/mcp-server.ts`). The browser core reaches a host only through `BrowserHost`.
 _Avoid_: Platform, client, port
 
 **da browser package**:
@@ -44,7 +44,7 @@ _Avoid_: Global permanent artifact store
 
 - **da browser** is installed separately from `pi-extensions`.
 - The browser core imports neither Node nor a **Host** package, because the Claude Code mod runs without Node. Host differences live in the adapters.
-- Each **Host** names its daemon sessions (`pi-…`, `cc-…`) and its **Controlled Tab** marker (blue pointer and glow for pi, coral pointer with sparkle and glow for Claude Code), so neither can adopt the other's tab and a glance says which agent holds one.
+- Each **Host** names its daemon sessions (`pi-…`, `cc-…`, `ag-…`) and its **Controlled Tab** marker (blue pointer and glow for pi, coral pointer with sparkle and glow for Claude Code, green pointer and glow for Antigravity), so none can adopt another's tab and a glance says which agent holds one.
 - **Trusted Browser Automation** depends on the local Arc/Chromium auth context and CDP port.
 - **Trusted Browser Automation** cannot use agent-browser domain/WebRTC containment on pre-existing CDP pages. CDP commands run in a dedicated daemon session and explicitly clear inherited allowlists. Explicit-URL reads can still use them.
 - A **Curated Browser Wrapper** should keep schemas strict and use `prepareArguments` for resumed-session compatibility.

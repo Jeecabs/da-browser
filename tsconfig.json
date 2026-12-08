@@ -16,6 +16,7 @@
     "allowImportingTsExtensions": true
   },
   "include": [
-    "src/**/*.ts"
+    "src/**/*.ts",
+    "antigravity/**/*.ts"
   ]
 }

@@ -15,3 +15,10 @@ writeFileSync(
   new URL("../hooks/claude-favicon.ts", import.meta.url),
   `// Generated from assets/controlled-tab/claude-favicon-32.png by scripts/build-favicon.mjs; do not edit.\n// Embedded cursor and sparkle: no runtime file read or network request.\nexport const CLAUDE_FAVICON_HREF =\n  "data:image/png;base64,${claudePng.toString("base64")}";\n`,
 );
+
+const antigravityPng = readFileSync(new URL("../assets/controlled-tab/antigravity-favicon-32.png", import.meta.url));
+if (antigravityPng.length >= 4096) throw new Error("Antigravity favicon must be under 4 KB");
+writeFileSync(
+  new URL("../antigravity/favicon.ts", import.meta.url),
+  `// Generated from assets/controlled-tab/antigravity-favicon-32.png by scripts/build-favicon.mjs; do not edit.\nexport const ANTIGRAVITY_FAVICON_HREF =\n  "data:image/png;base64,${antigravityPng.toString("base64")}";\n`,
+);

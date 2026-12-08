@@ -100,7 +100,7 @@ function rejectManagedFlags(commandArgs: readonly string[]): void {
   }
 }
 
-/** Obscura gets its own daemon, so switching engines never drops the Arc tab binding. */
+/** Obscura gets its own daemon, so switching engines never drops the Dia tab binding. */
 export function obscuraSessionName(hostSessionId: string, prefix = "pi"): string {
   return `${agentBrowserSessionName(hostSessionId, prefix)}-obscura`;
 }

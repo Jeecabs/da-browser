@@ -139,7 +139,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function arcRelaunchCommand(port: number): string {
-  return `whiskd start --name arc /Applications/Arc.app/Contents/MacOS/Arc --remote-debugging-port=${port}`;
+  return `whiskd start --name dia /Applications/Dia.app/Contents/MacOS/Dia --remote-debugging-port=${port}`;
 }
 
 // Turns a classified failure into an actionable message for the agent. Recoverable kinds
@@ -155,11 +155,11 @@ export function friendlyCdpMessage(
   switch (kind) {
     case "browser-down":
       return [
-        `Arc is not reachable on CDP port ${portLabel}.`,
-        "Quit Arc and relaunch it with:",
+        `Dia is not reachable on CDP port ${portLabel}.`,
+        "Quit Dia and relaunch it with:",
         `  ${arcRelaunchCommand(typeof port === "number" ? port : 9222)}`,
         "Then run browser_connect.",
-        "If Arc IS running with that port, a stale agent-browser daemon may be the culprit — run `agent-browser doctor --offline --quick` to diagnose.",
+        "If Dia IS running with that port, a stale agent-browser daemon may be the culprit — run `agent-browser doctor --offline --quick` to diagnose.",
       ].join("\n");
     case "tab-gone":
       return [

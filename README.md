@@ -1,6 +1,6 @@
 # da browser
 
-Let [Claude Code](https://code.claude.com), [pi](https://github.com/earendil-works/pi) and [Google Antigravity](https://antigravity.google) work in your own signed-in Arc or Chromium. Run several sessions in parallel, each with its own tab, while you keep using yours.
+Let [Claude Code](https://code.claude.com), [pi](https://github.com/earendil-works/pi) and [Google Antigravity](https://antigravity.google) work in your own signed-in Dia or Chromium. Run several sessions in parallel, each with its own tab, while you keep using yours.
 
 <p align="center">
   <img src="assets/readme/demo.gif" alt="An agent clicks Wikipedia's search box along a curved pointer path, types Web browser, opens the article and scrolls. A coral glow edges the page it controls." width="800" />
@@ -59,7 +59,7 @@ agent-browser --version
 **Start your browser with remote debugging.** Quit it first: a browser that is already running ignores the flag.
 
 ```bash
-open -na "Arc" --args --remote-debugging-port=9222
+open -na "Dia" --args --remote-debugging-port=9222
 ```
 
 For Chromium, swap the app name.

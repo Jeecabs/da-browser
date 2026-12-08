@@ -48,7 +48,7 @@ const PREFIX = `mcp__${PLUGIN}__`
 
 const GUIDELINES = `# da-browser
 
-The mcp__da-browser__browser_* tools drive the user's own authenticated Arc/Chromium through agent-browser, on one strictly pinned tab per session.
+The mcp__da-browser__browser_* tools drive the user's own authenticated Dia/Chromium through agent-browser, on one strictly pinned tab per session.
 
 ${[...BROWSER_GUIDELINES, 'Never drive agent-browser through Bash with --cdp or connect; that bypasses the per-session tab pin.']
   .map(line => `- ${line}`)

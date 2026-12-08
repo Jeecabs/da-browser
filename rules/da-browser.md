@@ -5,7 +5,7 @@ description: How to use da-browser's browser_* tools on the user's own signed-in
 
 # da-browser
 
-The browser_* tools drive the user's own authenticated Arc or Chromium through agent-browser, on one strictly pinned tab per session.
+The browser_* tools drive the user's own authenticated Dia or Chromium through agent-browser, on one strictly pinned tab per session.
 
 - Element refs (@eN) come from snapshots. Elements that survive a same-document update keep their refs; a replaced element or a navigation invalidates them. Re-snapshot after navigation, or when an action on a ref fails.
 - Prefer browser_find when the target has a role, label, text, placeholder, alt, title or testid; it saves a snapshot round-trip. It always performs its action; to look without acting, use browser_snapshot or browser_get.

@@ -93,7 +93,7 @@ export const BROWSER_TOOLS: BrowserToolSpec[] = [
     name: "browser_connect",
     label: "Browser Connect",
     description:
-      "Connect a strictly tab-pinned agent-browser session to Arc or Chromium using a smart-default remote debugging port. Use it before dashboard automation when the browser has not been connected in this session. engine=obscura switches every browser tool to a headless Obscura browser instead.",
+      "Connect a strictly tab-pinned agent-browser session to Dia or Chromium using a smart-default remote debugging port. Use it before dashboard automation when the browser has not been connected in this session. engine=obscura switches every browser tool to a headless Obscura browser instead.",
     promptSnippet: "Connect browser automation to the user's existing authenticated browser session",
     parameters: {
       type: "object",

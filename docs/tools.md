@@ -40,7 +40,7 @@ Reload pi if already running:
 
 | Command | Description |
 | --- | --- |
-| `/browser connect [port]` | Connect to Arc/Chromium through CDP |
+| `/browser connect [port]` | Connect to Dia/Chromium through CDP |
 | `/browser connect obscura` | Switch to a headless, signed-out Obscura browser |
 | `/browser status` | Probe connection, page targets, browser version, artifacts |
 | `/browser cleanup` | Disconnect/reset browser state for the session |

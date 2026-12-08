@@ -352,7 +352,7 @@ describe("explainFailure", () => {
             reason: "tab closed",
             hint: "/browser connect opens a fresh one",
         });
-        assert.equal(explainFailure("Arc is not reachable on CDP port 9222.\nQuit Arc and relaunch it with:").reason, "Arc not reachable");
+        assert.equal(explainFailure("Dia is not reachable on CDP port 9222.\nQuit Dia and relaunch it with:").reason, "Dia not reachable");
         assert.deepEqual(explainFailure("Element @e9 not found"), { reason: "Element @e9 not found" });
     });
 });

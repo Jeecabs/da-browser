@@ -3,7 +3,7 @@
   "name": "da-browser",
   "displayName": "da browser",
   "version": "0.3.0",
-  "description": "Drive your own signed-in Arc or Chromium from Antigravity through agent-browser, with a strictly pinned tab per session.",
+  "description": "Drive your own signed-in Dia or Chromium from Antigravity through agent-browser, with a strictly pinned tab per session.",
   "logo": "assets/da-browser.png",
   "suggestedPrompts": [
     "Open localhost:3000 and check the latest UI changes",

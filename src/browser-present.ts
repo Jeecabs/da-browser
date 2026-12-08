@@ -767,7 +767,7 @@ export function explainFailure(text: string): { reason: string; hint?: string } 
   const stderr = text.match(/\nstderr:\n([\s\S]*)$/)?.[1];
   const first = (stderr ? firstLine(stderr) : firstLine(text)).replace(/^(?:✗|agent-browser:)\s*/, "");
   if (/^Unknown ref\b/i.test(first)) return { reason: first, hint: "refs go stale when the page changes; take a new snapshot" };
-  if (/^Arc is not reachable/.test(first)) return { reason: "Arc not reachable", hint: "relaunch Arc with remote debugging, then /browser connect" };
+  if (/^Dia is not reachable/.test(first)) return { reason: "Dia not reachable", hint: "relaunch Dia with remote debugging, then /browser connect" };
   if (/pinned browser tab is gone/.test(first)) return { reason: "tab closed", hint: "/browser connect opens a fresh one" };
   if (/page target disappeared/.test(first)) return { reason: "page went away", hint: "/browser connect opens a fresh tab" };
   if (/did not respond in time/.test(first)) return { reason: "page busy", hint: "retry, or wait for a known element first" };

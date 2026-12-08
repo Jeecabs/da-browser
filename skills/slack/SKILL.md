@@ -1,7 +1,7 @@
 ---
 name: slack
 description: Read and act in the user's Slack web app with da-browser's browser_* tools. Use for "check my Slack", "what's unread", "any mentions", "summarise #channel", "search Slack for", "who said", "find the thread about", or "send/reply/post in Slack". Reads the sidebar, messages, threads, search, and Activity as compact JSON, and sends only after a guarded composer check.
-compatibility: Needs the da-browser extension (this package) and Slack signed in at app.slack.com in the CDP-connected Arc/Chromium. The Slack desktop app is not reachable.
+compatibility: Needs the da-browser extension (this package) and Slack signed in at app.slack.com in the CDP-connected Dia/Chromium. The Slack desktop app is not reachable.
 ---
 
 # Slack

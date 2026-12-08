@@ -181,7 +181,7 @@ export async function connectBrowser(
     return {
       summary: [
         `No browser is listening on port ${state.port}.`,
-        "Quit Arc and relaunch it with:",
+        "Quit Dia and relaunch it with:",
         `  ${arcRelaunchCommand(state.port)}`,
       ].join("\n"),
       diagnostics: {
@@ -191,8 +191,8 @@ export async function connectBrowser(
     };
   }
 
-  // Arc doesn't expose page targets via CDP by default.
-  // Create one so agent-browser can connect. This opens a tab in Arc
+  // Dia doesn't expose page targets via CDP by default.
+  // Create one so agent-browser can connect. This opens a tab in Dia
   // that inherits the user's full auth/cookie context.
   await ensurePageTarget(host, state.port);
 
@@ -1600,7 +1600,7 @@ async function ensurePageTarget(
   const targets = await fetchTargets(host, port);
   if (targets.some((t) => t.type === "page")) return;
 
-  // No page target — create one. This opens a blank tab in Arc.
+  // No page target — create one. This opens a blank tab in Dia.
   const create = (await host.exec(
     "curl",
     ["-sf", "-X", "PUT", `http://localhost:${port}/json/new?about:blank`],
@@ -1627,7 +1627,7 @@ async function tryEnsureTarget(host: BrowserHost, port: number): Promise<boolean
  * The daemon binds one browser connection per session and silently ignores --cdp once
  * connected (verified on 0.27.0 — commands run against the old browser even when the flag
  * names a dead port). Compare the session's live CDP endpoint against the expected port
- * and detach (`close` disconnects the session without quitting Arc) so the next command
+ * and detach (`close` disconnects the session without quitting Dia) so the next command
  * re-attaches to the right browser. Best-effort: verification failures don't block connect.
  */
 async function ensureDaemonOnPort(host: BrowserHost, port: number): Promise<void> {

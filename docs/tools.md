@@ -54,10 +54,10 @@ Reload pi if already running:
 | `browser_open` | Navigate to a URL |
 | `browser_snapshot` | Capture page accessibility snapshot, or `delta` changes only |
 | `browser_read` | Fetch markdown/llms-aware text, or read active tab |
-| `browser_click` | Click by `@ref`, optionally along a human pointer path |
+| `browser_click` | Click by `@ref`, optionally along a human pointer path, with any mouse button and held modifier keys |
 | `browser_find` | Locate by role/text/label/testid/CSS and act |
 | `browser_fill` | Fill an input by `@ref` |
-| `browser_select` | Select dropdown option by `@ref` |
+| `browser_select` | Select an option on a native or ARIA dropdown by `@ref`, by value or label |
 | `browser_press` | Press keys like Enter, Tab, Escape, Control+a |
 | `browser_scroll` | Scroll page or container |
 | `browser_wait` | Wait for selector/ref/text/url/load/fn/ms |
@@ -68,12 +68,12 @@ Reload pi if already running:
 | `browser_cookies` | Export the controlled tab's cookies to a mode-600 file; values never enter context |
 | `browser_command` | Run raw `agent-browser` args with active CDP port |
 | `browser_eval` | Evaluate JS in page context |
-| `browser_tab` | List/open/close/switch tabs by id, label, or durable CDP targetId |
+| `browser_tab` | List/open/close/switch tabs by id, label, or durable CDP targetId, or keep one live in the background |
 | `browser_is` | Boolean visible/enabled/checked assertions |
 | `browser_set` | Configure viewport/device/geo/offline/media/headers/credentials |
 | `browser_record` | Start/restart/stop a WebM or MP4 recording |
 | `browser_trace` | Start/stop Playwright trace zip |
-| `browser_checkpoint` | Save screenshot + interactive snapshot, skippable when unchanged |
+| `browser_checkpoint` | Save screenshot (viewport, full page or one element) + interactive snapshot, skippable when unchanged |
 | `browser_react` | Inspect React tree/fibers/renders/Suspense |
 | `browser_a11y` | Run embedded axe-core accessibility audits |
 | `browser_vitals` | Measure web vitals and React hydration timing |
@@ -82,14 +82,14 @@ Reload pi if already running:
 
 - `/browser connect 9333`, `browser_connect({ port: 9333 })`, or `PI_BROWSER_PORT=9333`
 - Clicks, `browser_find` clicks and drags move the pointer along a curved, eased path by default (agent-browser's `human` input mode), so hover-gated menus open on the way, pointer-path bot checks pass and recordings show the cursor travel. It costs about a second per click; `DA_BROWSER_INPUT_MODE=instant` (about 40ms) or `smooth` (a 200ms straight glide) trades that back
-- `PI_BROWSER_CONTROL_BANNER=0` turns off the controlled-tab edge glow and favicon, which are page content and otherwise appear in every recording and screenshot
+- `PI_BROWSER_CONTROL_BANNER=0` turns off the controlled-tab edge glow and favicon. The glow is page content, so it otherwise appears in every recording. Screenshots never show it: `browser_checkpoint` and any `browser_command` that takes a screenshot remove the glow for the capture and put it back afterwards
 
 ## Operational notes
 
 - Browser refs (`@e12`) come from snapshots and survive same-document updates for elements that stay; a replaced element or a navigation invalidates them.
 - `browser_find` always acts. Use `browser_snapshot`/`browser_get` to inspect without mutation.
 - `/browser status` and `browser_status` actively probe the port and any previously known pinned binding. They report the daemon session, binding state, durable targetId, and sanitized tab-gone URL when available.
-- CDP actions use a dedicated, Pi-session-derived daemon session, enable strict `--pin-tab`, and explicitly clear `AGENT_BROWSER_ALLOWED_DOMAINS`. agent-browser cannot install domain/WebRTC containment on pre-existing browser pages. Explicit-URL `browser_read` calls still support `allowedDomains`.
+- CDP actions use a dedicated, Pi-session-derived daemon session, enable strict `--pin-tab`, and drop an inherited `AGENT_BROWSER_ALLOWED_DOMAINS` from the command's environment. agent-browser cannot install domain/WebRTC containment on pre-existing browser pages, and an `allowedDomains` entry in its config file still applies, so remove it for CDP use. Explicit-URL `browser_read` calls still support `allowedDomains`.
 - The controlled tab binding survives daemon restarts. Other Pi sessions and user-opened tabs cannot steal the active target.
 - If the pinned tab disappears, commands fail safely with `tab_gone` and retain its `targetId` plus sanitized last URL when available. Recover with `browser_tab` new/switch, or use `browser_connect` as an explicit request for a fresh controlled tab. Only transient non-pin target failures retry automatically.
 - `browser_record` defaults to 30 fps. `cursor=true` draws the pointer and click ripples into the video; `contactSheet=true` (or `contactSheetThreshold`) also writes `<name>.contact-sheet.png`, a change-selected summary that is far cheaper to inspect than the video. `url` navigates first and starts once the page loads, to film a cold load.

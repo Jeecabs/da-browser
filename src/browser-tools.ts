@@ -219,7 +219,7 @@ export const BROWSER_TOOLS: BrowserToolSpec[] = [
   {
     name: "browser_click",
     label: "Browser Click",
-    description: "Click an interactive element by its @ref and optionally resnapshot afterward",
+    description: "Click an interactive element by its @ref and optionally resnapshot afterward. button and modifiers give right-click, middle-click and modified clicks",
     promptSnippet: "Click a specific interactive element ref from the latest browser snapshot",
     parameters: {
       type: "object",
@@ -231,6 +231,15 @@ export const BROWSER_TOOLS: BrowserToolSpec[] = [
           type: "boolean",
           description: "Approach along a curved, eased pointer path even when DA_BROWSER_INPUT_MODE is instant; the default mode already does",
         },
+        button: {
+          type: "string",
+          enum: ["left", "right", "middle", "back", "forward"],
+          description: "Mouse button, default left. right opens the context menu, middle fires auxclick",
+        },
+        modifiers: {
+          type: "string",
+          description: "Keys held during the click: alt, control, meta, shift, joined with a comma, e.g. meta,shift",
+        },
       },
       required: ["ref"],
     },
@@ -239,7 +248,10 @@ export const BROWSER_TOOLS: BrowserToolSpec[] = [
       booleanFields: ["resnapshot", "human"],
     },
     run: (host, state, input) =>
-      clickBrowserElement(host, state, input.ref, input.waitMode ?? "networkidle", input.resnapshot ?? true, input.human ?? false),
+      clickBrowserElement(host, state, input.ref, input.waitMode ?? "networkidle", input.resnapshot ?? true, input.human ?? false, {
+        button: input.button,
+        modifiers: input.modifiers,
+      }),
   },
   {
     name: "browser_find",
@@ -296,14 +308,20 @@ export const BROWSER_TOOLS: BrowserToolSpec[] = [
   {
     name: "browser_select",
     label: "Browser Select",
-    description: "Select a value on a browser control by @ref",
+    description:
+      "Select an option on a native select or an ARIA combobox/listbox by @ref. A failure lists the available options; if the text matches one option's value and another's label, set by",
     parameters: {
       type: "object",
-      properties: { ref: REF, option: { type: "string", description: "Visible option text or value to select" }, waitMode: WAIT_MODE },
+      properties: {
+        ref: REF,
+        option: { type: "string", description: "Visible option text or value to select" },
+        by: { type: "string", enum: ["value", "label"], description: "Match only the option's value or only its label" },
+        waitMode: WAIT_MODE,
+      },
       required: ["ref", "option"],
     },
     compat: { aliases: { element: "ref", selector: "ref", value: "option", wait: "waitMode" } },
-    run: (host, state, input) => selectBrowserOption(host, state, input.ref, input.option, input.waitMode ?? "none"),
+    run: (host, state, input) => selectBrowserOption(host, state, input.ref, input.option, input.waitMode ?? "none", input.by),
   },
   {
     name: "browser_press",
@@ -476,15 +494,16 @@ export const BROWSER_TOOLS: BrowserToolSpec[] = [
     name: "browser_tab",
     label: "Browser Tab",
     description:
-      "List, open, close, or switch browser tabs. Use per-daemon ids (t1, t2, …), labels, or durable CDP targetIds from list; positional integers are not accepted. Use a targetId when a handle must survive a daemon restart.",
+      "List, open, close, or switch browser tabs, or set how one runs in the background. Use per-daemon ids (t1, t2, …), labels, or durable CDP targetIds from list; positional integers are not accepted. Use a targetId when a handle must survive a daemon restart. keep mode=live stops Chrome throttling a background tab's timers and animations (costs CPU; throttled restores the default).",
     promptSnippet: "Manage browser tabs when an action opens a popup or you need to coordinate across tabs",
     parameters: {
       type: "object",
       properties: {
-        action: { type: "string", enum: ["list", "new", "close", "switch"] },
+        action: { type: "string", enum: ["list", "new", "close", "switch", "keep"] },
         url: { type: "string", description: "URL to open when action is 'new'" },
         label: { type: "string", description: "Memorable label for the new tab (action 'new'), e.g. docs" },
-        tab: { type: "string", description: "Tab id like t2, label, or durable CDP targetId for 'switch' (required) and 'close' (optional)" },
+        tab: { type: "string", description: "Tab id like t2, label, or durable CDP targetId for 'switch' (required), 'close' and 'keep' (optional)" },
+        mode: { type: "string", enum: ["live", "throttled", "frozen"], description: "Background behaviour for action 'keep'" },
       },
       required: ["action"],
     },
@@ -492,7 +511,7 @@ export const BROWSER_TOOLS: BrowserToolSpec[] = [
     // Old habits (and the pre-0.26 CLI) used numeric indices; stringify so the builder
     // can coerce digits to stable t-ids.
     prepare: (args) => (typeof args.tab === "number" ? { ...args, tab: String(args.tab) } : args),
-    run: (host, state, input) => tabBrowser(host, state, { action: input.action, url: input.url, label: input.label, tab: input.tab }),
+    run: (host, state, input) => tabBrowser(host, state, { action: input.action, url: input.url, label: input.label, tab: input.tab, mode: input.mode }),
   },
   {
     name: "browser_is",
@@ -648,7 +667,7 @@ export const BROWSER_TOOLS: BrowserToolSpec[] = [
     name: "browser_checkpoint",
     label: "Browser Checkpoint",
     description:
-      "Save a screenshot plus an interactive snapshot for verification and recovery, after an important mutation. annotate=true overlays numbered labels keyed to @eN refs (for vision use) and includes the legend. In a loop, ifChanged=true and delta=true skip the unchanged screenshot and tree.",
+      "Save a screenshot plus an interactive snapshot for verification and recovery, after an important mutation. The controlled-tab edge glow is hidden for the capture, so the image shows only the page. annotate=true overlays numbered labels keyed to @eN refs (for vision use) and includes the legend. full=true captures the whole scrollable page and selector captures one element. In a loop, ifChanged=true and delta=true skip the unchanged screenshot and tree.",
     promptSnippet: "Capture a verification checkpoint after an important browser mutation",
     parameters: {
       type: "object",
@@ -661,16 +680,20 @@ export const BROWSER_TOOLS: BrowserToolSpec[] = [
           description: "Pixel-change ratio (0-1) below which the page counts as unchanged; implies ifChanged",
         },
         delta: { type: "boolean", description: "Return only the snapshot changes since the last checkpoint" },
+        full: { type: "boolean", description: "Capture the whole scrollable page instead of the viewport" },
+        selector: { type: "string", description: "Capture only this element (CSS selector or @ref)" },
       },
       required: ["label"],
     },
-    compat: { booleanFields: ["annotate", "ifChanged", "delta"], numberFields: ["threshold"] },
+    compat: { booleanFields: ["annotate", "ifChanged", "delta", "full"], numberFields: ["threshold"] },
     run: (host, state, input) =>
       checkpointBrowserPage(host, state, input.label, {
         annotate: input.annotate,
         ifChanged: input.ifChanged,
         threshold: input.threshold,
         delta: input.delta,
+        full: input.full,
+        selector: input.selector,
       }),
   },
   {

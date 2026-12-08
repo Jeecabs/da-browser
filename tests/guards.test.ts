@@ -17,6 +17,8 @@ import {
   buildReadArgs,
   buildRecordArgs,
   buildScreenshotArgs,
+  buildClickArgs,
+  buildSelectArgs,
   buildSetArgs,
   buildSnapshotArgs,
   buildTabArgs,
@@ -69,9 +71,10 @@ test("agent-browser version checks accept the minimum and newer releases", () =>
 
   assert.equal(supportsAgentBrowserVersion("0.34.0"), false);
   assert.equal(supportsAgentBrowserVersion("0.38.2"), false);
-  assert.equal(supportsAgentBrowserVersion("0.39.0-beta.1"), false);
-  assert.equal(supportsAgentBrowserVersion("0.39.0"), true);
-  assert.equal(supportsAgentBrowserVersion("0.40.0"), true);
+  assert.equal(supportsAgentBrowserVersion("0.44.0"), false);
+  assert.equal(supportsAgentBrowserVersion("0.45.0-beta.1"), false);
+  assert.equal(supportsAgentBrowserVersion("0.45.0"), true);
+  assert.equal(supportsAgentBrowserVersion("0.46.0"), true);
   assert.equal(supportsAgentBrowserVersion("1.0.0"), true);
   assert.equal(supportsAgentBrowserVersion("not-semver"), false);
 });
@@ -92,8 +95,6 @@ test("CDP invocations isolate da-browser and clear incompatible inherited allowl
     "1h",
     "--input-mode",
     "human",
-    "--allowed-domains",
-    "",
     "--cdp",
     "9222",
     "tab",
@@ -847,8 +848,8 @@ test("connectionHealth and binding status reflect degraded probes honestly", () 
 
 test("buildScreenshotArgs keeps conditional captures and annotation together", () => {
   assert.deepEqual(buildScreenshotArgs({ file: "/tmp/a.png" }), ["screenshot", "/tmp/a.png", "--json"]);
-  // A bare ifChanged still gets a threshold: the animated control hairline would otherwise
-  // make every capture of an idle page look changed.
+  // A bare ifChanged still gets a threshold, so small rendering differences on an idle page
+  // do not count as a change.
   assert.deepEqual(buildScreenshotArgs({ file: "/tmp/a.png", annotate: true, ifChanged: true }), [
     "screenshot",
     "--annotate",
@@ -866,6 +867,29 @@ test("buildScreenshotArgs keeps conditional captures and annotation together", (
     "--json",
   ]);
   assert.throws(() => buildScreenshotArgs({ file: "/tmp/a.png", threshold: 2 }), /between 0 and 1/);
+  assert.deepEqual(buildScreenshotArgs({ file: "/tmp/a.png", full: true }), ["screenshot", "--full", "/tmp/a.png", "--json"]);
+  assert.deepEqual(buildScreenshotArgs({ file: "/tmp/a.png", selector: "#hero" }), ["screenshot", "#hero", "/tmp/a.png", "--json"]);
+});
+
+test("buildClickArgs adds the button and modifiers only when they change the click", () => {
+  assert.deepEqual(buildClickArgs({ ref: "e3" }), ["click", "@e3"]);
+  assert.deepEqual(buildClickArgs({ ref: "e3", human: true, button: "left" }), ["click", "@e3", "--human"]);
+  assert.deepEqual(buildClickArgs({ ref: "e3", button: "right", modifiers: "meta,shift" }), [
+    "click", "@e3", "--button", "right", "--modifiers", "meta,shift",
+  ]);
+  assert.throws(() => buildClickArgs({ ref: "e3", button: "side" as never }), /button must be one of/);
+});
+
+test("buildSelectArgs keeps the option literal after --", () => {
+  assert.deepEqual(buildSelectArgs({ ref: "e5", option: "-1" }), ["select", "@e5", "--", "-1"]);
+  assert.deepEqual(buildSelectArgs({ ref: "e5", option: "1", by: "value" }), ["select", "@e5", "--by", "value", "--", "1"]);
+  assert.throws(() => buildSelectArgs({ ref: "e5", option: "1", by: "text" as never }), /value or label/);
+});
+
+test("buildTabArgs keep sets a background mode, optionally for another tab", () => {
+  assert.deepEqual(buildTabArgs({ action: "keep", mode: "live" }), ["tab", "keep", "live"]);
+  assert.deepEqual(buildTabArgs({ action: "keep", mode: "frozen", tab: "2" }), ["tab", "keep", "frozen", "t2"]);
+  assert.throws(() => buildTabArgs({ action: "keep" }), /requires mode/);
 });
 
 

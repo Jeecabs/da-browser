@@ -39,9 +39,10 @@ export function agentBrowserSessionName(hostSessionId: string, prefix = "pi"): s
  * Build the global arguments for a command that attaches to an existing browser via CDP.
  *
  * agent-browser cannot combine a domain allowlist with pre-existing CDP pages because it
- * cannot install WebRTC containment before their scripts run. An explicit empty value
- * overrides AGENT_BROWSER_ALLOWED_DOMAINS/config inherited by pi. The dedicated namespace
- * and pi-session-derived daemon keep that override away from other agent-browser workflows.
+ * cannot install WebRTC containment before their scripts run. Since 0.44 an empty
+ * `--allowed-domains` is an error instead of "no allowlist", so the flag is not sent and
+ * the runner drops an inherited AGENT_BROWSER_ALLOWED_DOMAINS from the command's
+ * environment (see CDP_UNSET_ENV).
  *
  * Strict tab pinning is deliberately present on every call. agent-browser 0.34 makes the
  * flag sticky, but repeating it also upgrades an already-running daemon before it can attach
@@ -71,13 +72,14 @@ export function buildCdpInvocationArgs(
     DA_BROWSER_IDLE_TIMEOUT,
     "--input-mode",
     resolveInputMode(),
-    "--allowed-domains",
-    "",
     "--cdp",
     String(port),
     ...commandArgs,
   ];
 }
+
+/** Inherited environment that must not reach a CDP-attached command. */
+export const CDP_UNSET_ENV = "AGENT_BROWSER_ALLOWED_DOMAINS";
 
 function rejectManagedFlags(commandArgs: readonly string[]): void {
   const managedFlag = commandArgs.find((arg) =>
@@ -180,7 +182,7 @@ export function buildSnapshotArgs(opts: SnapshotArgsOptions): string[] {
 
 /**
  * Keep conditional captures tolerant of small rendering differences. The controlled-tab
- * edge glow is stationary and does not itself trigger captures of an idle page.
+ * edge glow is hidden for the capture, so it never counts as a change.
  * Callers can supply a tighter threshold when they need pixel-level comparisons.
  */
 export const CONTROL_MARKER_PIXEL_THRESHOLD = 0.01;
@@ -193,6 +195,10 @@ export interface ScreenshotArgsOptions {
   ifChanged?: boolean;
   /** Pixel-change ratio below which a capture counts as unchanged; implies ifChanged. */
   threshold?: number;
+  /** Capture the whole scrollable page instead of the viewport. */
+  full?: boolean;
+  /** Capture one element (CSS selector or @ref) instead of the viewport. */
+  selector?: string;
 }
 
 export function buildScreenshotArgs(opts: ScreenshotArgsOptions): string[] {
@@ -204,6 +210,9 @@ export function buildScreenshotArgs(opts: ScreenshotArgsOptions): string[] {
   const threshold = opts.threshold ?? (opts.ifChanged ? CONTROL_MARKER_PIXEL_THRESHOLD : undefined);
   // --threshold implies --if-changed, so the two flags are never both needed.
   if (threshold !== undefined) args.push("--threshold", String(threshold));
+  if (opts.full) args.push("--full");
+  const selector = opts.selector?.trim();
+  if (selector) args.push(selector);
   args.push(opts.file, "--json");
   return args;
 }
@@ -327,7 +336,49 @@ export function buildFindArgs(params: FindArgsOptions): string[] {
   return args;
 }
 
-export type TabAction = "list" | "new" | "close" | "switch";
+export type ClickButton = "left" | "right" | "middle" | "back" | "forward";
+
+export interface ClickArgsOptions {
+  /** Normalized ref without the leading @. */
+  ref: string;
+  human?: boolean;
+  /** Mouse button; right fires contextmenu, middle fires auxclick. */
+  button?: ClickButton;
+  /** Keys held during the click: alt, control, meta, shift, joined by comma or plus. */
+  modifiers?: string;
+}
+
+const CLICK_BUTTONS: readonly string[] = ["left", "right", "middle", "back", "forward"];
+
+export function buildClickArgs(opts: ClickArgsOptions): string[] {
+  if (opts.button !== undefined && !CLICK_BUTTONS.includes(opts.button)) {
+    throw new Error(`browser_click button must be one of ${CLICK_BUTTONS.join(", ")} (got ${opts.button}).`);
+  }
+  const args = ["click", `@${opts.ref}`];
+  // --human moves the pointer along a curved, eased path before pressing, so hover-gated
+  // UI and pointer-path bot checks see a real approach instead of a teleport.
+  if (opts.human) args.push("--human");
+  if (opts.button && opts.button !== "left") args.push("--button", opts.button);
+  const modifiers = opts.modifiers?.trim();
+  if (modifiers) args.push("--modifiers", modifiers);
+  return args;
+}
+
+export type SelectBy = "value" | "label";
+
+export function buildSelectArgs(opts: { ref: string; option: string; by?: SelectBy }): string[] {
+  if (opts.by !== undefined && opts.by !== "value" && opts.by !== "label") {
+    throw new Error(`browser_select by must be value or label (got ${opts.by}).`);
+  }
+  const args = ["select", `@${opts.ref}`];
+  if (opts.by) args.push("--by", opts.by);
+  // Everything after -- is literal, so an option that starts with a dash is not read as a flag.
+  args.push("--", opts.option);
+  return args;
+}
+
+export type TabAction = "list" | "new" | "close" | "switch" | "keep";
+export type TabKeepMode = "live" | "throttled" | "frozen";
 
 export interface TabArgsOptions {
   action: TabAction;
@@ -336,6 +387,8 @@ export interface TabArgsOptions {
   label?: string;
   /** Stable tab id like `t2`, a user-assigned label, or a CDP target id. */
   tab?: string;
+  /** How the tab runs in the background, for `keep`. */
+  mode?: TabKeepMode;
 }
 
 /**
@@ -378,6 +431,17 @@ export function buildTabArgs(params: TabArgsOptions): string[] {
       }
       // Switching has no subcommand in the CLI: `tab <id|label|targetId>`.
       return ["tab", normalizeTabRef(params.tab)];
+    case "keep": {
+      if (params.url !== undefined) {
+        throw new Error("browser_tab keep does not accept a url.");
+      }
+      if (params.mode !== "live" && params.mode !== "throttled" && params.mode !== "frozen") {
+        throw new Error("browser_tab keep requires mode live, throttled or frozen.");
+      }
+      const args = ["tab", "keep", params.mode];
+      if (params.tab?.trim()) args.push(normalizeTabRef(params.tab));
+      return args;
+    }
     default: {
       const exhaustive: never = params.action;
       throw new Error(`Unknown browser_tab action: ${String(exhaustive)}`);

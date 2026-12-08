@@ -1,6 +1,8 @@
-// 0.39.0: the experimental Obscura engine (browser_connect engine=obscura), and selector-scoped
-// snapshots that no longer duplicate or drop elements.
-export const MIN_AGENT_BROWSER_VERSION = "0.39.0";
+// 0.45.0: `click --button/--modifiers`, `select --by` with literal values after `--`,
+// `tab keep`, refs that fail after a page load instead of hitting the wrong element, and
+// iframe-aware `frame`, `eval` and annotated screenshots. Unknown flags are rejected from
+// 0.44, so every flag this package sends must exist in the minimum version.
+export const MIN_AGENT_BROWSER_VERSION = "0.45.0";
 
 interface ParsedVersion {
   major: number;

@@ -153,6 +153,7 @@ async function ready($: $): Promise<BrowserState> {
     PI_BROWSER_LOCAL_TIMEOUT_MS: await $.env.get('PI_BROWSER_LOCAL_TIMEOUT_MS'),
     PI_BROWSER_LOCAL_SETTLE_MS: await $.env.get('PI_BROWSER_LOCAL_SETTLE_MS'),
     DA_BROWSER_INPUT_MODE: await $.env.get('DA_BROWSER_INPUT_MODE'),
+    AGENT_BROWSER_ALLOWED_DOMAINS: await $.env.get('AGENT_BROWSER_ALLOWED_DOMAINS'),
   }
   for (const [key, value] of Object.entries(read)) if (value !== undefined) env[key] = value
   const [cwd, id] = await Promise.all([$.session.cwd(), $.session.id()])

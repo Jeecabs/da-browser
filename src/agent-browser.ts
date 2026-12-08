@@ -1,5 +1,6 @@
 
 import type { BrowserHost, ExecResult } from "./host.ts";
+import { env } from "./env.ts";
 import { dirname, join, resolve } from "./paths.ts";
 
 import {
@@ -20,6 +21,9 @@ import {
   buildReadArgs,
   buildRecordArgs,
   buildScreenshotArgs,
+  CDP_UNSET_ENV,
+  buildClickArgs,
+  buildSelectArgs,
   buildSessionListArgs,
   buildSetArgs,
   buildSnapshotArgs,
@@ -40,6 +44,8 @@ import {
   type SetArgsOptions,
   type SnapshotArgsOptions,
   type TabArgsOptions,
+  type ClickArgsOptions,
+  type SelectBy,
   type WaitArgsOptions,
 } from "./agent-browser-args.ts";
 import {
@@ -68,6 +74,7 @@ import {
   controlledTabLabel,
   controlledTabMarkScript,
   CONTROLLED_TAB_CLEAR_SCRIPT,
+  CONTROLLED_TAB_HIDE_GLOW_SCRIPT,
 } from "./controlled-tab.ts";
 import type { BrowserState, BrowserTarget, ConnectionProbe, WaitMode } from "./state.ts";
 import {
@@ -405,14 +412,13 @@ export async function clickBrowserElement(
   waitMode: WaitMode,
   resnapshot: boolean,
   human = false,
+  pointer: Pick<ClickArgsOptions, "button" | "modifiers"> = {},
 ): Promise<BrowserActionResult> {
   await ensureReady(host, state);
 
   const local = isLocalUrl(state.currentUrl);
   const normalizedRef = normalizeRef(ref);
-  // --human moves the pointer along a curved, eased path before pressing, so hover-gated
-  // UI and pointer-path bot checks see a real approach instead of a teleport.
-  const clickArgs = human ? ["click", `@${normalizedRef}`, "--human"] : ["click", `@${normalizedRef}`];
+  const clickArgs = buildClickArgs({ ref: normalizedRef, human, ...pointer });
   await runAgentBrowser(host, clickArgs, 60_000, { target: state, local });
   await waitForLoad(host, waitMode, state, local);
   await refreshCurrentUrl(host, state);
@@ -423,9 +429,11 @@ export async function clickBrowserElement(
   state.lastError = undefined;
 
   const result: BrowserActionResult = {
-    summary: `Clicked @${normalizedRef}.`,
+    summary: `${pointer.button && pointer.button !== "left" ? `${pointer.button[0].toUpperCase()}${pointer.button.slice(1)}-clicked` : "Clicked"} @${normalizedRef}${pointer.modifiers ? ` holding ${pointer.modifiers}` : ""}.`,
     diagnostics: {
       ref: normalizedRef,
+      button: pointer.button,
+      modifiers: pointer.modifiers,
       waitMode,
       currentUrl: state.currentUrl,
     },
@@ -530,12 +538,13 @@ export async function selectBrowserOption(
   ref: string,
   option: string,
   waitMode: WaitMode,
+  by?: SelectBy,
 ): Promise<BrowserActionResult> {
   await ensureReady(host, state);
 
   const local = isLocalUrl(state.currentUrl);
   const normalizedRef = normalizeRef(ref);
-  await runAgentBrowser(host, ["select", `@${normalizedRef}`, option], 60_000, { target: state, local });
+  await runAgentBrowser(host, buildSelectArgs({ ref: normalizedRef, option, by }), 60_000, { target: state, local });
   await waitForLoad(host, waitMode, state, local);
   await refreshCurrentUrl(host, state);
   await markControlledTab(host, state);
@@ -792,7 +801,10 @@ export async function runBrowserCommand(
   await ensureReady(host, state);
   const safeArgs = normalizeBrowserCommandArgs(args);
   const timeout = Math.min(Math.max(timeoutMs ?? 60_000, 1_000), 300_000);
-  const output = await runAgentBrowser(host, safeArgs, timeout, { target: state });
+  // Covers screenshot, diff screenshot, diff url --screenshot and a batch that captures.
+  const captures = safeArgs.some((arg) => /\bscreenshot\b/.test(arg));
+  const run = () => runAgentBrowser(host, safeArgs, timeout, { target: state });
+  const output = captures ? await withoutControlledTabGlow(host, state, run) : await run();
   await refreshCurrentUrl(host, state);
   await markControlledTab(host, state);
   const formatted = await formatToolText(host, output || "(no output)", {
@@ -860,12 +872,14 @@ export async function checkpointBrowserPage(
   const safeLabel = sanitizeArtifactLabel(label);
   const screenshotFile = artifactPath(state, `${safeLabel}-screenshot`, "png");
 
-  await markControlledTab(host, state);
   // --annotate overlays numbered labels keyed to snapshot refs ([N] ↔ @eN) and prints the
   // legend on stdout, so a vision pass over the screenshot maps straight back to refs.
   // --if-changed/--threshold (0.38) skip an unchanged capture: no file, no vision tokens.
-  const screenshotArgs = buildScreenshotArgs({ ...options, file: screenshotFile });
-  const shot = await runAgentBrowserJSON(host, screenshotArgs, 60_000, { target: state });
+  const { delta: _delta, ...shotOptions } = options;
+  const screenshotArgs = buildScreenshotArgs({ ...shotOptions, file: screenshotFile });
+  const shot = await withoutControlledTabGlow(host, state, () =>
+    runAgentBrowserJSON(host, screenshotArgs, 60_000, { target: state }),
+  );
   const changed = !isPlainObject(shot) || shot.changed !== false;
   const legend = options.annotate ? formatAnnotationLegend(shot) : "";
   if (changed) state.lastScreenshotFile = screenshotFile;
@@ -890,6 +904,8 @@ export async function checkpointBrowserPage(
       changed,
       pixelChangeRatio: isPlainObject(shot) ? shot.pixelChangeRatio : undefined,
       annotate: options.annotate,
+      full: options.full,
+      selector: options.selector,
       snapshotFile: state.lastSnapshotFile,
       currentUrl: state.currentUrl,
     },
@@ -1101,7 +1117,9 @@ export async function tabBrowser(
         ? state.targetId
           ? params.tab !== undefined ? `Closed tab ${params.tab}.` : "Closed current tab."
           : `Closed ${params.tab !== undefined ? `tab ${params.tab}` : "the current tab"}; the session remains pinned and awaits explicit recovery.`
-        : `Switched and re-pinned to tab ${params.tab}.`;
+        : params.action === "keep"
+          ? `Set ${params.tab !== undefined ? `tab ${params.tab}` : "the current tab"} to run ${params.mode} in the background.`
+          : `Switched and re-pinned to tab ${params.tab}.`;
   // The recorder stays attached to the tab it started on, which is now hidden and freezes.
   const recordingLeftBehind = state.recording && (params.action === "new" || params.action === "switch");
   result.summary = recordingLeftBehind
@@ -1505,6 +1523,21 @@ async function markControlledTab(host: BrowserHost, state: BrowserState): Promis
   });
 }
 
+/**
+ * The edge glow is page content, so a screenshot would show it and readers take it for
+ * part of the site. It comes off for the capture and goes back on whether or not the
+ * capture worked.
+ */
+async function withoutControlledTabGlow<T>(host: BrowserHost, state: BrowserState, capture: () => Promise<T>): Promise<T> {
+  if (!resolveControlBannerEnabled() || state.engine === "obscura") return capture();
+  await runAgentBrowser(host, ["eval", CONTROLLED_TAB_HIDE_GLOW_SCRIPT], 10_000, { target: state, allowFailure: true });
+  try {
+    return await capture();
+  } finally {
+    await markControlledTab(host, state);
+  }
+}
+
 async function clearControlledTab(host: BrowserHost, state: BrowserState): Promise<void> {
   if (state.engine === "obscura") return;
   await runAgentBrowser(host, ["eval", CONTROLLED_TAB_CLEAR_SCRIPT], 10_000, {
@@ -1862,10 +1895,16 @@ async function runAgentBrowser(
 
   // Obscura blocks private addresses unless this is set when its daemon starts, and churning
   // through a local dev server is what it's for. BrowserHost.exec takes no env, so use env(1).
+  // An inherited allowlist cannot apply to a CDP-attached browser, and agent-browser 0.44
+  // no longer takes an empty --allowed-domains as "none", so it is dropped from the
+  // command's environment instead. An empty value is itself an error, so test for presence.
+  const dropAllowlist = Boolean(target) && !obscura && env[CDP_UNSET_ENV] !== undefined;
   const exec = (): Promise<CommandResult> =>
     (obscura
       ? host.exec("env", ["OBSCURA_ALLOW_PRIVATE_NETWORK=1", "agent-browser", ...fullArgs], { timeout: effectiveTimeout })
-      : host.exec("agent-browser", fullArgs, { timeout: effectiveTimeout })) as Promise<CommandResult>;
+      : dropAllowlist
+        ? host.exec("env", ["-u", CDP_UNSET_ENV, "agent-browser", ...fullArgs], { timeout: effectiveTimeout })
+        : host.exec("agent-browser", fullArgs, { timeout: effectiveTimeout })) as Promise<CommandResult>;
 
   let result = await exec();
   if (result.code === 0) return joinAgentBrowserOutput(result);

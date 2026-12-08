@@ -30,16 +30,21 @@ const RESTORE_LEGACY_FAVICON_SCRIPT = `
 
 // Builds the inject script. `labelText` is intentionally unused now; the visible page marker
 // is only the edge glow. Keep the parameter for call-site compatibility.
-export type ControlledTabAccent = "blue" | "coral";
+export type ControlledTabAccent = "blue" | "coral" | "green";
+
+// One hue per host: blue for pi, coral for Claude Code, green for Antigravity.
+const GLOWS: Record<ControlledTabAccent, { core: string; tint: string; highlight: string }> = {
+  blue: { core: "66,143,232", tint: "100,174,247", highlight: "130,201,255" },
+  coral: { core: "239,92,80", tint: "249,112,102", highlight: "255,182,153" },
+  green: { core: "46,168,92", tint: "84,200,124", highlight: "150,232,176" },
+};
 
 export function controlledTabMarkScript(
   _labelText: string,
   faviconHrefOverride?: string,
   accent: ControlledTabAccent = "blue",
 ): string {
-  const glow = accent === "coral"
-    ? { core: "239,92,80", tint: "249,112,102", highlight: "255,182,153" }
-    : { core: "66,143,232", tint: "100,174,247", highlight: "130,201,255" };
+  const glow = GLOWS[accent] ?? GLOWS.blue;
   return `(() => {
   const badgeId = ${JSON.stringify(CONTROLLED_TAB_BADGE_ID)};
   const styleId = ${JSON.stringify(CONTROLLED_TAB_STYLE_ID)};
@@ -121,6 +126,12 @@ export const CONTROLLED_TAB_CLEAR_SCRIPT = `(() => {
   }
   ${RESTORE_LEGACY_FAVICON_SCRIPT}
 })()`;
+
+// Removes only the edge glow, so a screenshot shows the page as a person would see it
+// without the marker. The favicon stays (it is not in the capture) and the next mark
+// puts the glow back.
+export const CONTROLLED_TAB_HIDE_GLOW_SCRIPT =
+  `document.getElementById(${JSON.stringify(CONTROLLED_TAB_BADGE_ID)})?.remove()`;
 
 // Compact, always-correct pill text: identifies the agent and the live target it's driving.
 export function controlledTabLabel(target: string): string {

@@ -145,12 +145,14 @@ test("strict CDP pinning isolates Pi sessions, survives restart, and fails safe 
       `${baseUrl}/direct`,
     );
 
-    // Mirror browser_connect: the pin is applied before the first attach/probe.
+    // Mirror browser_connect: it probes the session's endpoint first. Since 0.44 that probe
+    // no longer attaches a fresh session ("Browser not launched"), so, like the product, the
+    // failure is ignored and the pinned open below makes the first attach.
     await runAgentBrowser(
       pinnedArgs(["get", "cdp-url", "--json"], cdpPort, VICTIM_PI_SESSION),
       env,
       { label: "victim pin-before-attach" },
-    );
+    ).catch(() => {});
     await runAgentBrowser(
       pinnedArgs(["open", `${baseUrl}/a`, "--json"], cdpPort, VICTIM_PI_SESSION),
       env,
@@ -168,7 +170,7 @@ test("strict CDP pinning isolates Pi sessions, survives restart, and fails safe 
       pinnedArgs(["get", "cdp-url", "--json"], cdpPort, PEER_PI_SESSION),
       env,
       { label: "peer pin-before-attach" },
-    );
+    ).catch(() => {});
     await runAgentBrowser(
       pinnedArgs(["open", `${baseUrl}/b`, "--json"], cdpPort, PEER_PI_SESSION),
       env,
